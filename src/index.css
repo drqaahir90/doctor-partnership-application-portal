@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-medblue: #0a84c2;
+  --color-medblue-dark: #086a9c;
+  --color-turquoise: #1bbab0;
+  --color-turquoise-dark: #149a92;
+  --color-navy: #0b2545;
+  --color-navy-light: #14365f;
+  --color-cream: #f4f9fc;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  background: linear-gradient(180deg, #f4f9fc 0%, #ffffff 100%);
+  color: #0b2545;
+  -webkit-font-smoothing: antialiased;
+}
+
+[dir="rtl"] body {
+  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", sans-serif;
+}
+
+/* Signature canvas */
+.sig-canvas {
+  touch-action: none;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1.5px dashed #1bbab0;
+  cursor: crosshair;
+  width: 100%;
+  display: block;
+}
+
+/* Subtle card */
+.card {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(11, 37, 69, 0.04), 0 8px 24px rgba(11, 37, 69, 0.06);
+  border: 1px solid #e6eef5;
+}
+
+/* Animated underline link */
+.link-underline {
+  position: relative;
+}
+.link-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 0;
+  height: 2px;
+  background: #1bbab0;
+  transition: width 0.25s ease;
+}
+.link-underline:hover::after {
+  width: 100%;
+}
+
+/* Hide scrollbar on small chips row */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
