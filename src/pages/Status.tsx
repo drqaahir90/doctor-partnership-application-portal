@@ -37,6 +37,8 @@ export function Status({ initialId, onApproved }: Props) {
         return;
       }
       setResult(found);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to check this application. Please try again.");
     } finally {
       setLoading(false);
     }
