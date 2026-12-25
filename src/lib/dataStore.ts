@@ -15,7 +15,7 @@ import {
   getDoc,
   Timestamp,
 } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "./firebase";
+import { auth, db, isFirebaseConfigured, signInAnonymously } from "./firebase";
 import { OFFICIAL_WEBSITE_URL } from "./constants";
 
 export type ApplicationStatus =
@@ -26,6 +26,7 @@ export type ApplicationStatus =
 
 export interface DoctorApplication {
   id?: string;
+  ownerUid?: string;
   applicationId: string;
   fullName: string;
   professionalName: string;
@@ -120,22 +121,39 @@ export function generateApplicationId() {
 
 // ---------------- Applications ----------------
 
+async function ensureApplicant() {
+  if (!auth) throw new Error("Firebase Authentication is not configured.");
+  if (auth.currentUser) return auth.currentUser;
+  const credential = await signInAnonymously(auth);
+  return credential.user;
+}
+
 export async function submitApplication(
   data: Omit<DoctorApplication, "id" | "submittedAt" | "status">
 ): Promise<DoctorApplication> {
+  if (isFirebaseConfigured && db) {
+    const user = await ensureApplicant();
+    const record: DoctorApplication = {
+      ...data,
+      ownerUid: user.uid,
+      medicalLicense: data.medicalLicense || "",
+      medicalCouncil: data.medicalCouncil || "",
+      status: "pending",
+      submittedAt: Date.now(),
+    };
+    // Match the secured Firestore rules: deterministic document ID and owner UID.
+    await setDoc(doc(db, "applications", record.applicationId), {
+      ...record,
+      submittedAt: serverTimestamp(),
+    });
+    return { ...record, id: record.applicationId };
+  }
+
   const record: DoctorApplication = {
     ...data,
     status: "pending",
     submittedAt: Date.now(),
   };
-
-  if (isFirebaseConfigured && db) {
-    const ref = await addDoc(collection(db, "applications"), {
-      ...record,
-      submittedAt: serverTimestamp(),
-    });
-    return { ...record, id: ref.id };
-  }
 
   // Local fallback
   const list = loadLS<DoctorApplication>(LS_APPS);
@@ -316,60 +334,19 @@ export async function getApplicationByApplicationId(
   applicationId: string
 ): Promise<DoctorApplication | null> {
   if (isFirebaseConfigured && db) {
-    try {
-      // applications use auto-id; we search the LS first then Firestore.
-      // To avoid a query on Firestore (free plan), we also store/keep a copy
-      // under doctors/{applicationId} once approved. For pending statuses
-      // we fall back to scanning a small snapshot via the realtime listener.
-      // Here, do a lightweight getDoc on doctors/{id} as the optimistic path:
-      const dref = doc(db, "doctors", applicationId);
-      const dsnap = await getDoc(dref);
-      if (dsnap.exists()) {
-        const data = dsnap.data() as Record<string, unknown>;
-        // Return a partial DoctorApplication-shaped object using doctor profile fields.
-        return {
-          applicationId,
-          fullName: (data.fullName as string) || "",
-          professionalName: (data.professionalName as string) || "",
-          specialty: (data.specialty as string) || "",
-          qualification: (data.qualification as string) || "",
-          experience: (data.experience as string) || "",
-          country: (data.country as string) || "",
-          phone: "",
-          whatsapp: "",
-          email: "",
-          biography: (data.biography as string) || "",
-          languages: (data.languages as string[]) || [],
-          services: (data.services as string[]) || [],
-          signatureDataUrl: "",
-          acceptedPolicies: true,
-          acceptedAgreement: true,
-          status: "approved",
-          submittedAt: 0,
-          language: "so",
-          agreementAccepted: true,
-          agreementLanguage: "so",
-          agreementAcceptedAt: 0,
-          doctorSignature: "",
-          doctorSignatureType: "typed",
-          agreementChecks: {
-            readUnderstood: true,
-            agreePolicies: true,
-            confirmAccurate: true,
-          },
-          documentsReceived: true,
-          profilePublished: true,
-          websiteUrl: OFFICIAL_WEBSITE_URL,
-          approvedAt:
-            data.approvedAt instanceof Timestamp
-              ? (data.approvedAt as Timestamp).toMillis()
-              : (data.approvedAt as number | undefined),
-          approvedBy: data.approvedBy as string | undefined,
-        };
-      }
-    } catch {
-      // ignore and fall back to local
+    const user = await ensureApplicant();
+    const snap = await getDoc(doc(db, "applications", applicationId));
+    if (!snap.exists()) return null;
+    const data = snap.data() as DoctorApplication;
+    if (data.ownerUid !== user.uid) {
+      throw new Error("This application belongs to a different sign-in session. Use the same browser and device used to submit it.");
     }
+    const ts = data.submittedAt as unknown as Timestamp | number | undefined;
+    return {
+      ...data,
+      id: snap.id,
+      submittedAt: ts instanceof Timestamp ? ts.toMillis() : (typeof ts === "number" ? ts : 0),
+    };
   }
   const list = loadLS<DoctorApplication>(LS_APPS);
   return list.find((a) => a.applicationId === applicationId) || null;
@@ -505,8 +482,8 @@ export const DEMO_ADMIN_PASSWORD = "PrimeAdmin2025";
 export async function checkIsAdmin(email: string): Promise<boolean> {
   if (isFirebaseConfigured && db) {
     try {
-      const snap = await getDoc(doc(db, "admins", email.toLowerCase()));
-      return snap.exists();
+      const snap = await getDoc(doc(db, "admins", email.trim().toLowerCase()));
+      return snap.exists() && snap.data().role === "admin";
     } catch {
       return false;
     }
