@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useI18n } from "../lib/i18n";
+import { useI18n, translations, type Lang } from "../lib/i18n";
 import {
   subscribeApplications,
   type DoctorApplication,
@@ -13,7 +13,10 @@ interface Props {
 }
 
 export function Success({ app, onHome }: Props) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  // Keep the WhatsApp handoff in the language used when this application was submitted.
+  const messageLang = ((app.language || app.agreementLanguage || lang) as Lang);
+  const wt = (key: string) => translations[messageLang]?.[key] || translations.en[key] || key;
   const [redirected, setRedirected] = useState(false);
   const [liveApp, setLiveApp] = useState<DoctorApplication>(app);
 
@@ -37,25 +40,25 @@ export function Success({ app, onHome }: Props) {
     const lines = [
       `*Prime Health Consult — Doctor Partnership Application*`,
       ``,
-      `${t("waMessageReq")}`,
+      `${wt("waMessageReq")}`,
       ``,
-      `*${t("appIdLabel")}:* ${app.applicationId}`,
-      `*${t("fullName")}:* ${app.fullName}`,
-      `*${t("specialty")}:* ${app.specialty}`,
-      `*${t("country")}:* ${app.country}`,
-      `*${t("phone")}:* ${app.phone}`,
+      `*${wt("appIdLabel")}:* ${app.applicationId}`,
+      `*${wt("fullName")}:* ${app.fullName}`,
+      `*${wt("specialty")}:* ${app.specialty}`,
+      `*${wt("country")}:* ${app.country}`,
+      `*${wt("phone")}:* ${app.phone}`,
       ``,
-      `${t("waMessageDocs")}`,
+      `${wt("waMessageDocs")}`,
       ``,
-      `1) ${t("doc1")}`,
-      `2) ${t("doc2")}`,
-      `3) ${t("doc3")}`,
-      `4) ${t("doc4")}`,
-      `5) ${t("doc5")}`,
-      `6) ${t("doc6")}`,
+      `1) ${wt("doc1")}`,
+      `2) ${wt("doc2")}`,
+      `3) ${wt("doc3")}`,
+      `4) ${wt("doc4")}`,
+      `5) ${wt("doc5")}`,
+      `6) ${wt("doc6")}`,
     ].join("\n");
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines)}`;
-  }, [app, t]);
+  }, [app, messageLang]);
 
   useEffect(() => {
     // Auto-redirect to WhatsApp after a small delay so the doctor sees confirmation.
