@@ -174,7 +174,7 @@ localStorage.setItem("phc_application_id", app.applicationId);
 onSuccess(app);      
     } catch (err) {
       console.error(err);
-      alert("Submission failed. Please try again.");
+      alert(`Submission failed: ${err instanceof Error ? err.message : String(err)}. Please try again.`);
     } finally {
       setSubmitting(false);
     }
